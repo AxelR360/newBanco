@@ -1,0 +1,113 @@
+services:
+  - type: web
+    name: banco-bakend
+    runtime: docker
+    rootDir: banco-docker/backend
+    dockerfilePath: Dockerfile
+    region: oregon
+    plan: free
+    envVars:
+      - key: PORT
+        value: "10000"
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        sync: false
+      - key: DB_NAME
+        value: banco_digital
+      - key: DB_USER
+        sync: false
+      - key: DB_PASS
+        sync: false
+      - key: DB_SSL
+        value: "1"
+      - key: DB_SSL_CA
+        value: /etc/secrets/aiven-ca.pem
+      - key: BANCO_JWT_SECRET
+        generateValue: true
+      - key: BANCO_COOKIE_SECURE
+        value: "1"
+      - key: BANCO_DEMO_LOGIN
+        value: "0"
+      - key: BANCO_PUBLIC_URL
+        value: https://banco-dokr.onrender.com
+      - key: BANCO_CORS_ORIGINS
+        value: https://banco-dokr.onrender.com
+      - key: KEYCLOAK_REALM_URL
+        value: https://banco-keycloak.onrender.com/realms/banco-digital
+      - key: KEYCLOAK_ALLOWED_ISSUERS
+        value: https://banco-keycloak.onrender.com/realms/banco-digital
+      - key: MAIL_HOST
+        value: smtp.gmail.com
+      - key: MAIL_PORT
+        value: "587"
+      - key: MAIL_USERNAME
+        sync: false
+      - key: MAIL_PASSWORD
+        sync: false
+      - key: MAIL_ENCRYPTION
+        value: tls
+      - key: MAIL_FROM_ADDRESS
+        sync: false
+      - key: MAIL_FROM_NAME
+        value: NexoBank
+
+  - type: web
+    name: banco-keycloak
+    runtime: docker
+    rootDir: banco-docker/keycloak
+    dockerfilePath: Dockerfile
+    region: oregon
+    plan: free
+    healthCheckPath: /realms/banco-digital
+    envVars:
+      - key: PORT
+        value: "10000"
+      - key: KC_START_MODE
+        value: production
+      - key: KC_HOSTNAME
+        value: https://banco-keycloak.onrender.com
+      - key: KC_HTTP_ENABLED
+        value: "true"
+      - key: KC_PROXY_HEADERS
+        value: xforwarded
+      - key: KC_HEALTH_ENABLED
+        value: "true"
+      - key: KC_DB
+        value: mysql
+      - key: KC_DB_URL
+        sync: false
+      - key: KC_DB_USERNAME
+        sync: false
+      - key: KC_DB_PASSWORD
+        sync: false
+      - key: KC_BOOTSTRAP_ADMIN_USERNAME
+        sync: false
+      - key: KC_BOOTSTRAP_ADMIN_PASSWORD
+        sync: false
+      - key: KEYCLOAK_REALM_FILE
+        value: banco-public-realm.json
+      - key: JAVA_OPTS_APPEND
+        value: -XX:MaxRAMPercentage=65.0
+
+  - type: web
+    name: banco-dokr
+    runtime: docker
+    rootDir: banco-docker
+    dockerfilePath: nginx/Dockerfile
+    region: oregon
+    plan: free
+    healthCheckPath: /
+    envVars:
+      - key: PORT
+        value: "10000"
+      - key: API_UPSTREAM
+        value: banco-bakend:10000
+      - key: VITE_API_URL
+        value: ""
+      - key: VITE_KEYCLOAK_URL
+        value: https://banco-keycloak.onrender.com
+      - key: VITE_KEYCLOAK_REALM
+        value: banco-digital
+      - key: VITE_KEYCLOAK_CLIENT_ID
+        value: banco-frontend
