@@ -31,9 +31,9 @@ services:
       - key: BANCO_DEMO_LOGIN
         value: "0"
       - key: BANCO_PUBLIC_URL
-        value: https://banco-dokr.onrender.com
+        value: https://banco-dokr-v6fq.onrender.com
       - key: BANCO_CORS_ORIGINS
-        value: https://banco-dokr.onrender.com
+        value: https://banco-dokr-v6fq.onrender.com
       - key: KEYCLOAK_REALM_URL
         value: https://banco-keycloak.onrender.com/realms/banco-digital
       - key: KEYCLOAK_ALLOWED_ISSUERS

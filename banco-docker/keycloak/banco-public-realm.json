@@ -36,14 +36,14 @@
       "standardFlowEnabled": true,
       "implicitFlowEnabled": false,
       "redirectUris": [
-        "https://banco-dokr.onrender.com/*"
+        "https://banco-dokr-v6fq.onrender.com/*"
       ],
       "webOrigins": [
-        "https://banco-dokr.onrender.com"
+        "https://banco-dokr-v6fq.onrender.com"
       ],
       "attributes": {
         "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "https://banco-dokr.onrender.com/*"
+        "post.logout.redirect.uris": "https://banco-dokr-v6fq.onrender.com/*"
       },
       "protocolMappers": [
         {
