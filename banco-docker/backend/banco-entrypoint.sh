@@ -11,6 +11,14 @@ fi
 if [ -z "${BANCO_JWT_SECRET:-}" ]; then
     export BANCO_JWT_SECRET="$(php -r 'echo bin2hex(random_bytes(32));')"
 fi
+if [ -n "${AIVEN_CA_PEM:-}" ]; then
+    ca_file="$(mktemp)"
+    printf '%s\n' "$AIVEN_CA_PEM" > "$ca_file"
+    openssl x509 -in "$ca_file" -noout
+    chmod 644 "$ca_file"
+    export DB_SSL_CA="$ca_file"
+    unset AIVEN_CA_PEM
+fi
 if [ "${BANCO_RUN_MIGRATIONS:-1}" = "1" ]; then
     php /var/www/html/migrate.php
 fi

@@ -69,7 +69,7 @@ El [Blueprint](../render.yaml) usa dos servicios web gratuitos. `banco-dokr` con
 
 1. Verifica que existan los esquemas `banco_digital` y `keycloak`. Si `banco_digital` está vacío, importa `init/01_banco_digital.sql` con ese esquema activo antes de iniciar la aplicación. El archivo contiene el esquema sin registros. El backend ejecuta sus migraciones al arrancar.
 2. Conecta GitHub en Render, selecciona el repositorio y valida el Blueprint antes de aplicarlo.
-3. En `banco-dokr`, guarda `DB_HOST`, `DB_PORT`, `DB_USER` y `DB_PASS` con los valores de Aiven. Agrega el CA de Aiven como archivo secreto `aiven-ca.pem`.
+3. En `banco-dokr`, guarda `DB_HOST`, `DB_PORT`, `DB_USER` y `DB_PASS` con los valores de Aiven. Pega el certificado CA de Aiven en `AIVEN_CA_PEM`. El contenedor lo guarda como archivo temporal antes de ejecutar las migraciones.
 4. En `banco-keycloak`, configura `KC_DB_URL` como `jdbc:mysql://HOST:PUERTO/keycloak?sslMode=REQUIRED`, junto con `KC_DB_USERNAME`, `KC_DB_PASSWORD` y las credenciales de arranque del administrador.
 5. Si cambian los dominios asignados, actualiza las URLs de ambos servicios en el Blueprint y los orígenes y redirecciones del cliente en `keycloak/banco-public-realm.json`.
 
