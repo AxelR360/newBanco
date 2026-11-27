@@ -1,11 +1,12 @@
 services:
   - type: web
-    name: banco-bakend
+    name: banco-dokr
     runtime: docker
-    rootDir: banco-docker/backend
-    dockerfilePath: Dockerfile
+    rootDir: banco-docker
+    dockerfilePath: Dockerfile.render
     region: oregon
     plan: free
+    healthCheckPath: /
     envVars:
       - key: PORT
         value: "10000"
@@ -37,20 +38,14 @@ services:
         value: https://banco-keycloak.onrender.com/realms/banco-digital
       - key: KEYCLOAK_ALLOWED_ISSUERS
         value: https://banco-keycloak.onrender.com/realms/banco-digital
-      - key: MAIL_HOST
-        value: smtp.gmail.com
-      - key: MAIL_PORT
-        value: "587"
-      - key: MAIL_USERNAME
-        sync: false
-      - key: MAIL_PASSWORD
-        sync: false
-      - key: MAIL_ENCRYPTION
-        value: tls
-      - key: MAIL_FROM_ADDRESS
-        sync: false
-      - key: MAIL_FROM_NAME
-        value: NexoBank
+      - key: VITE_API_URL
+        value: ""
+      - key: VITE_KEYCLOAK_URL
+        value: https://banco-keycloak.onrender.com
+      - key: VITE_KEYCLOAK_REALM
+        value: banco-digital
+      - key: VITE_KEYCLOAK_CLIENT_ID
+        value: banco-frontend
 
   - type: web
     name: banco-keycloak
@@ -89,25 +84,3 @@ services:
         value: banco-public-realm.json
       - key: JAVA_OPTS_APPEND
         value: -XX:MaxRAMPercentage=65.0
-
-  - type: web
-    name: banco-dokr
-    runtime: docker
-    rootDir: banco-docker
-    dockerfilePath: nginx/Dockerfile
-    region: oregon
-    plan: free
-    healthCheckPath: /
-    envVars:
-      - key: PORT
-        value: "10000"
-      - key: API_UPSTREAM
-        value: banco-bakend:10000
-      - key: VITE_API_URL
-        value: ""
-      - key: VITE_KEYCLOAK_URL
-        value: https://banco-keycloak.onrender.com
-      - key: VITE_KEYCLOAK_REALM
-        value: banco-digital
-      - key: VITE_KEYCLOAK_CLIENT_ID
-        value: banco-frontend

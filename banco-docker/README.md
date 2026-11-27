@@ -65,28 +65,15 @@ La base nueva aplica este cambio al inicializarse. Las cuentas creadas mediante 
 
 ## Render y Aiven
 
-El Blueprint del repositorio está en [`render.yaml`](../render.yaml). Despliega tres servicios web Docker en la misma región: frontend/proxy (`banco-dokr`), API (`banco-bakend`) y Keycloak (`banco-keycloak`). El proxy mantiene la API y el frontend bajo el mismo origen, para que las cookies de sesión funcionen. Los nombres generan estas URLs predeterminadas:
+El [Blueprint](../render.yaml) usa dos servicios web gratuitos. `banco-dokr` construye React y sirve tanto el frontend como PHP con Apache bajo el mismo dominio. `banco-keycloak` sirve SSO por HTTPS. Ambos usan la instancia MySQL existente en Aiven.
 
-| Servicio | URL |
-| --- | --- |
-| Aplicación | `https://banco-dokr.onrender.com` |
-| API directa | `https://banco-bakend.onrender.com/api/v1` |
-| Keycloak | `https://banco-keycloak.onrender.com` |
+1. Verifica que existan los esquemas `banco_digital` y `keycloak`. Si `banco_digital` está vacío, importa `init/01_banco_digital.sql` con ese esquema activo antes de iniciar la aplicación. El archivo contiene el esquema sin registros. El backend ejecuta sus migraciones al arrancar.
+2. Conecta GitHub en Render, selecciona el repositorio y valida el Blueprint antes de aplicarlo.
+3. En `banco-dokr`, guarda `DB_HOST`, `DB_PORT`, `DB_USER` y `DB_PASS` con los valores de Aiven. Agrega el CA de Aiven como archivo secreto `aiven-ca.pem`.
+4. En `banco-keycloak`, configura `KC_DB_URL` como `jdbc:mysql://HOST:PUERTO/keycloak?sslMode=REQUIRED`, junto con `KC_DB_USERNAME`, `KC_DB_PASSWORD` y las credenciales de arranque del administrador.
+5. Si cambian los dominios asignados, actualiza las URLs de ambos servicios en el Blueprint y los orígenes y redirecciones del cliente en `keycloak/banco-public-realm.json`.
 
-### Antes del primer despliegue
-
-1. Sube el repositorio completo a GitHub y en Render crea un **Blueprint** conectado a ese repositorio. Revisa el plan y los costos de cada servicio antes de confirmar. Los planes gratuitos pueden suspender servicios inactivos y tardar en responder al primer acceso.
-2. Usa una instancia MySQL persistente de Aiven. Crea dos bases separadas: `banco_digital` y `keycloak`, y ten a mano host, puerto, usuarios, contraseñas y certificado CA de Aiven. La base de datos de Render gestionada por Blueprint es PostgreSQL y no sirve directamente para este backend MySQL.
-3. En las variables que Render solicite, configura las credenciales de Aiven. `DB_SSL_CA` apunta a `/etc/secrets/aiven-ca.pem`; sube el certificado CA de Aiven como archivo secreto con ese nombre en el servicio de API.
-4. Para Keycloak, `KC_DB_URL` debe ser una URL JDBC MySQL hacia la base `keycloak`, por ejemplo `jdbc:mysql://HOST:PUERTO/keycloak?sslMode=REQUIRED`; configura además `KC_DB_USERNAME` y `KC_DB_PASSWORD` con credenciales autorizadas para esa base. Usa contraseñas distintas para la aplicación y Keycloak.
-5. Ingresa `KC_BOOTSTRAP_ADMIN_USERNAME` y `KC_BOOTSTRAP_ADMIN_PASSWORD` para la consola de administración. Completa `DB_HOST`, `DB_USER`, `DB_PASS`, `MAIL_USERNAME`, `MAIL_PASSWORD` y `MAIL_FROM_ADDRESS` cuando Render lo solicite. Para Gmail, usa una contraseña de aplicación y guárdala solo en Render; no la subas a GitHub.
-6. El realm público importa sin usuarios de demostración. En Keycloak, configura el SMTP en **Realm Settings → Email** para permitir recuperación de contraseña en cuentas SSO. Usa los datos SMTP de Gmail; este ajuste queda guardado en la base `keycloak`.
-
-En una base nueva, importa primero `init/01_banco_digital.sql` con `banco_digital` como esquema activo. Ajusta `DB_PORT` al puerto asignado por Aiven.
-
-El backend ejecuta las migraciones al arrancar. La cuenta MySQL necesita permisos para crear y modificar tablas y procedimientos; la configuración actual del proyecto no separa todavía la cuenta de migraciones de la cuenta de la API. El Blueprint genera `BANCO_JWT_SECRET` y establece cookies seguras y acceso de demostración desactivado.
-
-Si Render asigna una URL distinta a los nombres indicados, actualiza `BANCO_PUBLIC_URL`, `BANCO_CORS_ORIGINS`, `KEYCLOAK_REALM_URL`, `KEYCLOAK_ALLOWED_ISSUERS`, `KC_HOSTNAME`, `VITE_KEYCLOAK_URL` y las URLs del cliente `banco-frontend` en el realm `banco-public-realm.json` para que coincidan. No uses datos bancarios reales: este proyecto es una demostración académica.
+La recuperación por Gmail SMTP queda deshabilitada porque Render Free bloquea el puerto 587. Usa únicamente datos de demostración ficticios.
 
 ## API REST
 
