@@ -199,6 +199,17 @@ class AdministracionController {
                 $db->rollBack();
                 Response::error('Solo se puede cerrar una cuenta con saldo cero', 409);
             }
+            if ($estado === 'CERRADA') {
+                $linked = $db->prepare(
+                    "SELECT 1 FROM ahorro_futuro f JOIN cuentas c ON c.id_cuenta = f.id_cuenta_futuro
+                     WHERE f.id_cuenta_principal = ? AND c.estado <> 'CERRADA' LIMIT 1"
+                );
+                $linked->execute([$idCuenta]);
+                if ($linked->fetchColumn() !== false) {
+                    $db->rollBack();
+                    Response::error('Primero cierra la cuenta a futuro vinculada', 409);
+                }
+            }
             if ($estado === $account['estado']) {
                 $db->rollBack();
                 Response::error('La cuenta ya tiene ese estado', 409);

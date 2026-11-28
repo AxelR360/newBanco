@@ -96,12 +96,15 @@ class CuentaController {
             Response::error('Debe indicar un id_cliente válido', 400);
         }
 
-        if (!in_array($tipo, ['AHORROS', 'CORRIENTE'], true)) {
-            Response::error('Tipo de cuenta inválido. Permitidos: AHORROS, CORRIENTE', 400);
+        if (!in_array($tipo, ['AHORROS', 'CORRIENTE', 'FUTURO'], true)) {
+            Response::error('Tipo de cuenta inválido. Permitidos: AHORROS, CORRIENTE, FUTURO', 400);
+        }
+
+        if ($tipo === 'FUTURO' && ($currentUser['rol'] !== 'CLIENTE' || $moneda !== 'USD')) {
+            Response::error('La cuenta a futuro se abre en USD desde el perfil del titular', 400);
         }
 
         $db = Database::getConnection();
-
         $db->beginTransaction();
         try {
             // Validar que el cliente exista y esté ACTIVO
@@ -118,14 +121,28 @@ class CuentaController {
                 Response::error('No se pueden abrir cuentas para un cliente no activo o bloqueado', 400);
             }
 
-            if ($tipo === 'AHORROS') {
+            if (in_array($tipo, ['AHORROS', 'FUTURO'], true)) {
                 $existing = $db->prepare(
-                    "SELECT 1 FROM cuentas WHERE id_cliente = ? AND tipo = 'AHORROS' AND estado <> 'CERRADA' LIMIT 1"
+                    "SELECT 1 FROM cuentas WHERE id_cliente = ? AND tipo = ? AND estado <> 'CERRADA' LIMIT 1"
                 );
-                $existing->execute([$idCliente]);
+                $existing->execute([$idCliente, $tipo]);
                 if ($existing->fetchColumn() !== false) {
                     $db->rollBack();
-                    Response::error('El cliente ya tiene una cuenta de ahorro abierta', 409);
+                    Response::error('El cliente ya tiene una cuenta abierta de este tipo', 409);
+                }
+            }
+
+            if ($tipo === 'FUTURO') {
+                $principal = $db->prepare(
+                    "SELECT id_cuenta FROM cuentas
+                     WHERE id_cliente = ? AND tipo <> 'FUTURO' AND moneda = 'USD' AND estado = 'ACTIVA'
+                     ORDER BY id_cuenta LIMIT 1 FOR UPDATE"
+                );
+                $principal->execute([$idCliente]);
+                $principalId = $principal->fetchColumn();
+                if ($principalId === false) {
+                    $db->rollBack();
+                    Response::error('Necesitas una cuenta principal activa en USD', 409);
                 }
             }
 
@@ -145,6 +162,13 @@ class CuentaController {
             ]);
 
             $idCuenta = (int)$db->lastInsertId();
+            if ($tipo === 'FUTURO') {
+                $future = $db->prepare(
+                    'INSERT INTO ahorro_futuro (id_cuenta_futuro, id_cuenta_principal, id_usuario)
+                     VALUES (?, ?, ?)'
+                );
+                $future->execute([$idCuenta, $principalId, $currentUser['id_usuario']]);
+            }
             $db->commit();
         } catch (Throwable $error) {
             if ($db->inTransaction()) {

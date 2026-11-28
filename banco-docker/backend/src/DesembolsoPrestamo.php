@@ -13,7 +13,7 @@ class DesembolsoPrestamo {
 
             $consulta = $db->prepare("
                 SELECT id_cuenta FROM cuentas
-                WHERE id_cliente = ? AND estado = 'ACTIVA' AND moneda = 'USD'
+                WHERE id_cliente = ? AND estado = 'ACTIVA' AND moneda = 'USD' AND tipo <> 'FUTURO'
                 ORDER BY id_cuenta LIMIT 1 FOR UPDATE
             ");
             $consulta->execute([$prestamo['id_cliente']]);

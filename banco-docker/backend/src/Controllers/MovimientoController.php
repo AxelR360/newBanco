@@ -63,6 +63,10 @@ class MovimientoController {
         $descripcion = trim($body['descripcion'] ?? 'Transferencia bancaria');
         $idempotencyKey = Router::getIdempotencyKey();
 
+        if ($idempotencyKey !== null && str_starts_with(strtolower($idempotencyKey), 'ahorro-futuro:')) {
+            Response::error('La clave de operación está reservada', 400);
+        }
+
         // Validaciones de negocio (RN-02, RN-05)
         if ($monto === null) {
             Response::error('El monto debe ser mayor que cero (RN-02)', 400);
@@ -200,6 +204,9 @@ class MovimientoController {
             if (str_contains($errMsg, 'Cuenta bloqueada o cerrada')) {
                 Response::error('Una de las cuentas está bloqueada o cerrada (RN-01)', 400);
             }
+            if (str_contains($errMsg, 'cuenta principal vinculada')) {
+                Response::error('El ahorro a futuro solo se mueve desde o hacia la cuenta principal vinculada', 409);
+            }
             if (str_contains($errMsg, 'Monedas distintas')) {
                 Response::error('Monedas distintas: no se permite conversión automática (RN-06)', 400);
             }
@@ -224,7 +231,7 @@ class MovimientoController {
         $db = Database::getConnection();
         $db->beginTransaction();
         try {
-            $stmt = $db->prepare("SELECT id_cuenta, id_cliente, estado, moneda FROM cuentas WHERE id_cuenta = :id OR numero_cuenta = :num FOR UPDATE");
+            $stmt = $db->prepare("SELECT id_cuenta, id_cliente, estado, moneda, tipo FROM cuentas WHERE id_cuenta = :id OR numero_cuenta = :num FOR UPDATE");
             $stmt->execute(['id' => (int)$cuentaRaw, 'num' => $cuentaRaw]);
             $cuenta = $stmt->fetch();
 
@@ -245,6 +252,10 @@ class MovimientoController {
             if ($existing) {
                 $db->rollBack();
                 self::respondWithExistingMovement($existing);
+            }
+            if ($cuenta['tipo'] === 'FUTURO') {
+                $db->rollBack();
+                Response::error('Usa una transferencia con la cuenta principal vinculada', 409);
             }
             if ($cuenta['estado'] !== 'ACTIVA') {
                 $db->rollBack();
@@ -350,7 +361,7 @@ class MovimientoController {
         }
         $db->beginTransaction();
         try {
-            $stmt = $db->prepare("SELECT id_cliente, estado, saldo, moneda FROM cuentas WHERE id_cuenta = :id FOR UPDATE");
+            $stmt = $db->prepare("SELECT id_cliente, estado, saldo, moneda, tipo FROM cuentas WHERE id_cuenta = :id FOR UPDATE");
             $stmt->execute(['id' => $idCuenta]);
             $cuenta = $stmt->fetch();
 
@@ -383,6 +394,10 @@ class MovimientoController {
                     );
                 }
                 self::respondWithExistingMovement($existing);
+            }
+            if ($cuenta['tipo'] === 'FUTURO') {
+                $db->rollBack();
+                Response::error('Usa una transferencia con la cuenta principal vinculada', 409);
             }
             if ($cuenta['estado'] !== 'ACTIVA') {
                 $db->rollBack();

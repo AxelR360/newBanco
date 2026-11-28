@@ -4,6 +4,21 @@ require_once __DIR__ . '/src/Database.php';
 
 try {
     $db = Database::getConnection();
+    $accountType = $db->query("SHOW COLUMNS FROM cuentas LIKE 'tipo'")->fetch();
+    if (!str_contains($accountType['Type'], "'FUTURO'")) {
+        $db->exec("ALTER TABLE cuentas MODIFY tipo ENUM('AHORROS','CORRIENTE','FUTURO') NOT NULL DEFAULT 'AHORROS'");
+    }
+    $db->exec(
+        'CREATE TABLE IF NOT EXISTS ahorro_futuro (
+            id_cuenta_futuro INT UNSIGNED PRIMARY KEY,
+            id_cuenta_principal INT UNSIGNED NOT NULL,
+            id_usuario INT UNSIGNED NOT NULL,
+            CONSTRAINT fk_futuro_cuenta FOREIGN KEY (id_cuenta_futuro) REFERENCES cuentas(id_cuenta),
+            CONSTRAINT fk_futuro_principal FOREIGN KEY (id_cuenta_principal) REFERENCES cuentas(id_cuenta),
+            CONSTRAINT fk_futuro_usuario FOREIGN KEY (id_usuario) REFERENCES usuarios(id_usuario)
+        ) ENGINE=InnoDB'
+    );
+
     $column = $db->query("SHOW COLUMNS FROM usuarios LIKE 'password_hash'");
     if (!$column->fetch()) {
         $db->exec('ALTER TABLE usuarios ADD COLUMN password_hash VARCHAR(255) NULL');
@@ -110,18 +125,24 @@ CREATE PROCEDURE sp_transferir(
 BEGIN
   DECLARE v_saldo DECIMAL(15,2); DECLARE v_est_o VARCHAR(10); DECLARE v_est_d VARCHAR(10);
   DECLARE v_mon_o CHAR(3); DECLARE v_mon_d CHAR(3);
+  DECLARE v_tipo_o VARCHAR(10); DECLARE v_tipo_d VARCHAR(10);
   DECLARE EXIT HANDLER FOR SQLEXCEPTION BEGIN ROLLBACK; RESIGNAL; END;
 
   IF p_origen = p_destino THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'No se puede transferir a la misma cuenta'; END IF;
   IF p_monto <= 0 THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'El monto debe ser mayor que cero'; END IF;
 
   START TRANSACTION;
-  SELECT saldo, estado, moneda INTO v_saldo, v_est_o, v_mon_o FROM cuentas
+  SELECT saldo, estado, moneda, tipo INTO v_saldo, v_est_o, v_mon_o, v_tipo_o FROM cuentas
     WHERE id_cuenta = p_origen FOR UPDATE;
-  SELECT estado, moneda INTO v_est_d, v_mon_d FROM cuentas
+  SELECT estado, moneda, tipo INTO v_est_d, v_mon_d, v_tipo_d FROM cuentas
     WHERE id_cuenta = p_destino FOR UPDATE;
 
   IF v_est_o <> 'ACTIVA' OR v_est_d <> 'ACTIVA' THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Cuenta bloqueada o cerrada'; END IF;
+  IF (v_tipo_o = 'FUTURO' OR v_tipo_d = 'FUTURO') AND NOT EXISTS (
+    SELECT 1 FROM ahorro_futuro
+      WHERE (id_cuenta_futuro = p_origen AND id_cuenta_principal = p_destino)
+         OR (id_cuenta_futuro = p_destino AND id_cuenta_principal = p_origen)
+  ) THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Usa la cuenta principal vinculada al ahorro a futuro'; END IF;
   IF v_mon_o <> v_mon_d THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Monedas distintas: sin conversión automática'; END IF;
   IF v_saldo < p_monto THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Saldo insuficiente'; END IF;
 

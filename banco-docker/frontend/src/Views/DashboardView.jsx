@@ -52,11 +52,10 @@ export default function DashboardView({ controller, onPasswordChanged }) {
   const [passwordChangeLoading, setPasswordChangeLoading] = useState(false)
 
   // Calculate total balance from cuentas
-  const totalBalance = cuentas.length > 0
-    ? cuentas.reduce((acc, c) => acc + parseFloat(c.saldo || 0), 0).toFixed(2)
-    : '0.00'
+  const cuentasDisponibles = cuentas.filter(c => c.tipo !== 'FUTURO' && c.estado === 'ACTIVA')
+  const totalBalance = cuentasDisponibles.reduce((acc, c) => acc + Number(c.saldo || 0), 0).toFixed(2)
 
-  const primaryAccount = cuentas[0] || {
+  const primaryAccount = cuentasDisponibles[0] || {
     numero_cuenta: 'Sin cuentas',
     tipo: 'AHORROS',
     saldo: totalBalance,
@@ -336,7 +335,7 @@ export default function DashboardView({ controller, onPasswordChanged }) {
                       {user.rol === 'CLIENTE' ? <>
                         <div className="client-account-top"><span className="client-account-icon"><Landmark size={18} /></span>
                           <span className={`badge-card-status ${String(account.estado).toLowerCase()}`}>{account.estado}</span></div>
-                        <span className="client-account-type">{account.tipo === 'AHORROS' ? 'Cuenta de ahorros' : account.tipo}</span>
+                        <span className="client-account-type">{account.tipo === 'AHORROS' ? 'Cuenta de ahorros' : account.tipo === 'FUTURO' ? 'Cuenta a futuro' : account.tipo}</span>
                         <span className="client-account-balance-label">Número de cuenta</span>
                         <strong className="client-account-number">{account.numero_cuenta}</strong>
                         <span className="client-account-balance-label">Saldo disponible</span>
@@ -583,10 +582,13 @@ export default function DashboardView({ controller, onPasswordChanged }) {
                 <select value={newAccTipo} onChange={(e) => setNewAccTipo(e.target.value)}>
                   <option value="AHORROS">Cuenta de Ahorros</option>
                   <option value="CORRIENTE">Cuenta Corriente</option>
+                  <option value="FUTURO">Cuenta a futuro</option>
                 </select>
               </div>
 
-              <p>Tu cuenta se abrirá con un saldo de $0,00.</p>
+              {newAccTipo === 'FUTURO'
+                ? <p>Se aportarán $10 al mes desde tu cuenta principal en USD si tienes saldo suficiente. Puedes transferir el ahorro de vuelta a esa cuenta.</p>
+                : <p>Tu cuenta se abrirá con un saldo de $0,00.</p>}
 
               <div className="modal-actions">
                 <button type="button" className="btn-cancel" onClick={() => setShowCreateAccountModal(false)}>Cancelar</button>
