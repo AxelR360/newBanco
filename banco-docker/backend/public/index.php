@@ -76,6 +76,7 @@ if (str_starts_with($uri, '/api/')) {
     $router->get('/api/v1/clientes/{id}',  [ClienteController::class, 'show']);
     $router->get('/api/v1/cuentas/mias',   [CuentaController::class, 'mias']);
     $router->post('/api/v1/cuentas',       [CuentaController::class, 'create']);
+    $router->post('/api/v1/cuentas/{id}/cierre', [AdministracionController::class, 'cerrarCuentaPropia']);
     $router->get('/api/v1/cuentas/{id}',   [CuentaController::class, 'show']);
     $router->post('/api/v1/movimientos/transferencia', [MovimientoController::class, 'transferencia']);
     $router->post('/api/v1/movimientos/deposito',      [MovimientoController::class, 'deposito']);

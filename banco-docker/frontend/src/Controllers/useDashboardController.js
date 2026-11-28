@@ -103,6 +103,7 @@ export function useDashboardController(user, onLogout) {
     { label: 'Inicio', icon: Home },
     { label: 'Gestión Clientes', icon: Users },
     { label: 'Cuentas & Depósitos', icon: WalletCards },
+    ...(user.rol === 'ADMIN' ? [{ label: 'Administrar Cuentas', icon: WalletCards }] : []),
     { label: 'Evaluar Préstamos', icon: FileText },
     ...(user.rol === 'ADMIN' ? [{ label: 'Reportes', icon: FileText }] : []),
   ]

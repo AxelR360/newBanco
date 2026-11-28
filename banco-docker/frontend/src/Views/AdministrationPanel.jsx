@@ -41,9 +41,9 @@ export default function AdministrationPanel({ user, section = 'Gestión Clientes
       }
       if (user.rol === 'SUPERADMIN') {
         setUsers(await request('/usuarios'))
-        if (section === 'Administrar Cuentas') {
-          setAccounts(await request('/administracion/cuentas'))
-        }
+      }
+      if (section === 'Administrar Cuentas' && ['ADMIN', 'SUPERADMIN'].includes(user.rol)) {
+        setAccounts(await request('/administracion/cuentas'))
       }
     } catch (error) { setMessage(error.message) }
     finally { setLoading(false) }
@@ -173,7 +173,7 @@ export default function AdministrationPanel({ user, section = 'Gestión Clientes
   }
   const showClients = section === 'Gestión Clientes'
   const showLoans = section === 'Evaluar Préstamos'
-  const showAccounts = section === 'Administrar Cuentas' && user.rol === 'SUPERADMIN'
+  const showAccounts = section === 'Administrar Cuentas' && ['ADMIN', 'SUPERADMIN'].includes(user.rol)
   const showUsers = section === 'Gestión Usuarios' && user.rol === 'SUPERADMIN'
   const showReports = section === 'Reportes' && ['ADMIN', 'SUPERADMIN'].includes(user.rol)
   const search = searchTerm.trim().toLocaleLowerCase()
@@ -313,7 +313,7 @@ export default function AdministrationPanel({ user, section = 'Gestión Clientes
             <td><details className="admin-account-details">
               <summary>Gestionar</summary>
               <div className="admin-account-actions">
-                {account.estado === 'ACTIVA' && <div className="admin-action-block">
+                {user.rol === 'SUPERADMIN' && account.estado === 'ACTIVA' && <div className="admin-action-block">
                   <h4>Retiro administrativo</h4>
                   <div className="admin-form-grid">
                     <label>Monto<input type="number" min="0.01" step="0.01" value={withdrawalForms[account.id_cuenta]?.amount || ''}

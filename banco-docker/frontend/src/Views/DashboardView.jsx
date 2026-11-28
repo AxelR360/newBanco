@@ -10,7 +10,7 @@ import {
 
 export default function DashboardView({ controller, onPasswordChanged }) {
   const {
-    user, active, menuOpen, setMenuOpen, toast, navigation, notify, selectSection,
+    user, active, menuOpen, setMenuOpen, toast, navigation, notify, selectSection, refreshData,
     cuentas, tarjetas, movimientos, prestamos,
     showTransferModal, setShowTransferModal,
     showLoanModal, setShowLoanModal,
@@ -103,6 +103,19 @@ export default function DashboardView({ controller, onPasswordChanged }) {
       setWithdrawMonto('')
       setWithdrawDesc('')
       setWithdrawCuenta('')
+    }
+  }
+
+  async function closeAccount(account) {
+    if (!window.confirm(`¿Cerrar la cuenta ${account.numero_cuenta}?`)) return
+    try {
+      const response = await apiFetch(`/api/v1/cuentas/${account.id_cuenta}/cierre`, { method: 'POST' })
+      const result = await response.json()
+      if (!response.ok) throw new Error(result.message)
+      notify('Cuenta cerrada')
+      await refreshData()
+    } catch (error) {
+      notify(error.message || 'No se pudo cerrar la cuenta')
     }
   }
 
@@ -328,6 +341,8 @@ export default function DashboardView({ controller, onPasswordChanged }) {
                         <strong className="client-account-number">{account.numero_cuenta}</strong>
                         <span className="client-account-balance-label">Saldo disponible</span>
                         <b>{account.moneda} {Number(account.saldo).toFixed(2)}</b>
+                        {account.estado !== 'CERRADA' && Number(account.saldo) === 0 &&
+                          <button type="button" onClick={() => closeAccount(account)}>Cerrar cuenta</button>}
                       </> : <>
                         <div className="card-top"><span>{account.tipo}</span><span className={`badge-card-status ${String(account.estado).toLowerCase()}`}>{account.estado}</span></div>
                         <strong>{account.numero_cuenta}</strong>

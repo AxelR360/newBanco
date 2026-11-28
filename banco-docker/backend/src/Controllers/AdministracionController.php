@@ -140,7 +140,7 @@ class AdministracionController {
     }
 
     public static function cuentasAdministracion(): void {
-        Auth::requireAuth(['SUPERADMIN']);
+        Auth::requireAuth(['ADMIN', 'SUPERADMIN']);
         $stmt = Database::getConnection()->query(
             'SELECT c.id_cuenta, c.numero_cuenta, c.tipo, c.moneda, c.saldo, c.estado,
                     c.id_cliente, cl.nombres, cl.apellidos, cl.identificacion
@@ -152,7 +152,7 @@ class AdministracionController {
     }
 
     public static function actualizarEstadoCuenta(array $params): void {
-        $actor = Auth::requireAuth(['SUPERADMIN']);
+        $actor = Auth::requireAuth(['ADMIN', 'SUPERADMIN']);
         $idCuenta = filter_var($params['id'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
         $body = Router::getJsonBody();
         $estadoRaw = $body['estado'] ?? null;
@@ -167,13 +167,27 @@ class AdministracionController {
             Response::error('Indica una cuenta, un estado válido y un motivo de hasta 250 caracteres', 400);
         }
 
+        self::cambiarEstadoCuenta((int)$idCuenta, $estado, $motivo, $actor);
+    }
+
+    public static function cerrarCuentaPropia(array $params): void {
+        $actor = Auth::requireAuth(['CLIENTE']);
+        $idCuenta = filter_var($params['id'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        if (!$idCuenta || empty($actor['id_cliente'])) {
+            Response::error('Indica una cuenta propia válida', 400);
+        }
+
+        self::cambiarEstadoCuenta((int)$idCuenta, 'CERRADA', 'Cierre solicitado por el titular', $actor);
+    }
+
+    private static function cambiarEstadoCuenta(int $idCuenta, string $estado, string $motivo, array $actor): void {
         $db = Database::getConnection();
         $db->beginTransaction();
         try {
-            $query = $db->prepare('SELECT estado, saldo FROM cuentas WHERE id_cuenta = ? FOR UPDATE');
+            $query = $db->prepare('SELECT id_cliente, estado, saldo FROM cuentas WHERE id_cuenta = ? FOR UPDATE');
             $query->execute([$idCuenta]);
             $account = $query->fetch();
-            if (!$account) {
+            if (!$account || ($actor['rol'] === 'CLIENTE' && (int)$account['id_cliente'] !== (int)$actor['id_cliente'])) {
                 $db->rollBack();
                 Response::error('Cuenta no encontrada', 404);
             }
@@ -210,7 +224,7 @@ class AdministracionController {
     }
 
     public static function auditoriaCuenta(array $params): void {
-        Auth::requireAuth(['SUPERADMIN']);
+        Auth::requireAuth(['ADMIN', 'SUPERADMIN']);
         $idCuenta = filter_var($params['id'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
         if (!$idCuenta) {
             Response::error('Indica una cuenta válida', 400);
