@@ -324,7 +324,8 @@ export default function DashboardView({ controller, onPasswordChanged }) {
                         <div className="client-account-top"><span className="client-account-icon"><Landmark size={18} /></span>
                           <span className={`badge-card-status ${String(account.estado).toLowerCase()}`}>{account.estado}</span></div>
                         <span className="client-account-type">{account.tipo === 'AHORROS' ? 'Cuenta de ahorros' : account.tipo}</span>
-                        <strong className="client-account-number">•••• &nbsp;•••• &nbsp;•••• &nbsp;{String(account.numero_cuenta || '').slice(-4)}</strong>
+                        <span className="client-account-balance-label">Número de cuenta</span>
+                        <strong className="client-account-number">{account.numero_cuenta}</strong>
                         <span className="client-account-balance-label">Saldo disponible</span>
                         <b>{account.moneda} {Number(account.saldo).toFixed(2)}</b>
                       </> : <>

@@ -102,34 +102,56 @@ class CuentaController {
 
         $db = Database::getConnection();
 
-        // Validar que el cliente exista y esté ACTIVO
-        $stmt = $db->prepare("SELECT estado FROM clientes WHERE id_cliente = :id");
-        $stmt->execute(['id' => $idCliente]);
-        $cliente = $stmt->fetch();
+        $db->beginTransaction();
+        try {
+            // Validar que el cliente exista y esté ACTIVO
+            $stmt = $db->prepare("SELECT estado FROM clientes WHERE id_cliente = :id FOR UPDATE");
+            $stmt->execute(['id' => $idCliente]);
+            $cliente = $stmt->fetch();
 
-        if (!$cliente) {
-            Response::error('El cliente especificado no existe', 404);
+            if (!$cliente) {
+                $db->rollBack();
+                Response::error('El cliente especificado no existe', 404);
+            }
+            if ($cliente['estado'] !== 'ACTIVO') {
+                $db->rollBack();
+                Response::error('No se pueden abrir cuentas para un cliente no activo o bloqueado', 400);
+            }
+
+            if ($tipo === 'AHORROS') {
+                $existing = $db->prepare(
+                    "SELECT 1 FROM cuentas WHERE id_cliente = ? AND tipo = 'AHORROS' AND estado <> 'CERRADA' LIMIT 1"
+                );
+                $existing->execute([$idCliente]);
+                if ($existing->fetchColumn() !== false) {
+                    $db->rollBack();
+                    Response::error('El cliente ya tiene una cuenta de ahorro abierta', 409);
+                }
+            }
+
+            // Generar número de cuenta único de 10 dígitos (ej: 220000000X)
+            $numeroCuenta = '22' . str_pad((string)random_int(10000000, 99999999), 8, '0', STR_PAD_LEFT);
+
+            $insert = $db->prepare("
+                INSERT INTO cuentas (numero_cuenta, id_cliente, tipo, moneda, saldo, estado, abierta_en)
+                VALUES (:numero, :id_cliente, :tipo, :moneda, :saldo, 'ACTIVA', NOW())
+            ");
+            $insert->execute([
+                'numero'     => $numeroCuenta,
+                'id_cliente' => $idCliente,
+                'tipo'       => $tipo,
+                'moneda'     => $moneda,
+                'saldo'      => $saldoInicial
+            ]);
+
+            $idCuenta = (int)$db->lastInsertId();
+            $db->commit();
+        } catch (Throwable $error) {
+            if ($db->inTransaction()) {
+                $db->rollBack();
+            }
+            throw $error;
         }
-        if ($cliente['estado'] !== 'ACTIVO') {
-            Response::error('No se pueden abrir cuentas para un cliente no activo o bloqueado', 400);
-        }
-
-        // Generar número de cuenta único de 10 dígitos (ej: 220000000X)
-        $numeroCuenta = '22' . str_pad((string)random_int(10000000, 99999999), 8, '0', STR_PAD_LEFT);
-
-        $insert = $db->prepare("
-            INSERT INTO cuentas (numero_cuenta, id_cliente, tipo, moneda, saldo, estado, abierta_en)
-            VALUES (:numero, :id_cliente, :tipo, :moneda, :saldo, 'ACTIVA', NOW())
-        ");
-        $insert->execute([
-            'numero'     => $numeroCuenta,
-            'id_cliente' => $idCliente,
-            'tipo'       => $tipo,
-            'moneda'     => $moneda,
-            'saldo'      => $saldoInicial
-        ]);
-
-        $idCuenta = (int)$db->lastInsertId();
 
         Response::json([
             'id_cuenta'     => $idCuenta,
