@@ -17,6 +17,10 @@ require_once __DIR__ . '/../src/DesembolsoPrestamo.php';
 require_once __DIR__ . '/../src/SolicitudCredito.php';
 
 $user = $_SESSION['user'];
+if ($user['rol'] === 'INTEROPERABILIDAD') {
+    http_response_code(403);
+    exit('Esta cuenta es exclusiva para la API de interoperabilidad.');
+}
 if ($user['rol'] === 'CLIENTE') {
     $_SESSION['credito_csrf'] ??= bin2hex(random_bytes(32));
 }

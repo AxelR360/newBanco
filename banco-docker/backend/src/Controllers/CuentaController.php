@@ -33,7 +33,12 @@ class CuentaController {
     }
 
     public static function porCedula(array $params): void {
-        Auth::requireAuth(['ADMIN', 'ASESOR', 'SUPERADMIN']);
+        Auth::requireAuth([
+    'ADMIN',
+    'ASESOR',
+    'SUPERADMIN',
+    'INTEROPERABILIDAD'
+]);
         $cedula = $params['cedula'];
         if (!preg_match('/^[0-9]{10}$/D', $cedula)) {
             Response::error('La cédula debe contener 10 dígitos', 400);
