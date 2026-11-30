@@ -46,8 +46,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (!$user) {
                 $error = 'Credenciales no encontradas. No existe un usuario o cédula registrado con ese valor.';
             } elseif ($user['estado'] !== 'ACTIVO') {
-                $error = 'Su usuario se encuentra inactivo o bloqueado.';
-            } else {
+    $error = 'Su usuario se encuentra inactivo o bloqueado.';
+} elseif ($user['rol'] === 'INTEROPERABILIDAD') {
+    $error = 'Credenciales incorrectas.';
+} else {
                 if (!LocalCredentials::verify($user, $password)) {
                     $error = 'Credenciales incorrectas.';
                 } else {

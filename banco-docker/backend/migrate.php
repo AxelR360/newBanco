@@ -29,13 +29,22 @@ try {
         $db->exec('ALTER TABLE usuarios ADD UNIQUE INDEX uq_usuarios_recovery_email (recovery_email)');
     }
 
-    $roleColumn = $db->query("SHOW COLUMNS FROM usuarios LIKE 'rol'")->fetch();
-    if (!$roleColumn || !str_contains($roleColumn['Type'], "'SUPERADMIN'")) {
-        $db->exec(
-            "ALTER TABLE usuarios MODIFY rol ENUM('ADMIN','ASESOR','CLIENTE','SUPERADMIN') NOT NULL"
-        );
-        fwrite(STDOUT, "Rol SUPERADMIN habilitado.\n");
-    }
+    $roleColumn = $db->query(
+    "SHOW COLUMNS FROM usuarios LIKE 'rol'"
+)->fetch();
+
+if (!$roleColumn ||
+    !str_contains($roleColumn['Type'], "'SUPERADMIN'") ||
+    !str_contains($roleColumn['Type'], "'INTEROPERABILIDAD'")) {
+
+    $db->exec(
+        "ALTER TABLE usuarios MODIFY rol
+         ENUM('ADMIN','ASESOR','CLIENTE','SUPERADMIN','INTEROPERABILIDAD')
+         NOT NULL"
+    );
+
+    fwrite(STDOUT, "Roles actualizados correctamente.\n");
+}
 
     $idempotencyColumn = $db->query(
         "SELECT COUNT(*) FROM information_schema.COLUMNS

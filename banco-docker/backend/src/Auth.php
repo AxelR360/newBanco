@@ -124,14 +124,34 @@ class Auth {
         return $user;
     }
 
-    public static function requireAuth(array $allowedRoles = []): array {
-        $user = self::getCurrentUser();
-        if (!$user) {
-            Response::error('No autenticado. Token JWT requerido o expirado.', 401);
-        }
-        if ($allowedRoles && !in_array($user['rol'], $allowedRoles, true)) {
-            Response::error('Acceso denegado para este rol', 403);
-        }
-        return $user;
+   public static function requireAuth(array $allowedRoles = []): array {
+    $user = self::getCurrentUser();
+
+    if (!$user) {
+        Response::error(
+            'No autenticado. Token JWT requerido o expirado.',
+            401
+        );
     }
+
+    if ($user['rol'] === 'INTEROPERABILIDAD' &&
+        !in_array('INTEROPERABILIDAD', $allowedRoles, true)) {
+
+        Response::error(
+            'Acceso no permitido para interoperabilidad',
+            403
+        );
+    }
+
+    if ($allowedRoles &&
+        !in_array($user['rol'], $allowedRoles, true)) {
+
+        Response::error(
+            'Acceso denegado para este rol',
+            403
+        );
+    }
+
+    return $user;
+}
 }
