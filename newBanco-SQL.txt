@@ -156,3 +156,37 @@ DO RELEASE_LOCK('banco_digital_superadmin_bootstrap');
 SELECT username, rol, estado
 FROM usuarios
 WHERE username = @nombre_superadmin;
+
+7. CREAR OTRO SUPERADMIN LOCAL
+--------------------------------
+
+Usa este bloque en la conexión MySQL autorizada de NexBanco si ya existe
+un SUPERADMIN activo. Elige un nombre nuevo y genera un hash propio como
+en el paso 2. Sustituye NULL por ese hash completo entre comillas simples.
+
+USE banco_digital;
+
+SET @nombre_adicional = 'superadmin_secundario';
+SET @hash_adicional = NULL;
+
+INSERT INTO usuarios (keycloak_id, username, rol, id_cliente, estado, password_hash)
+SELECT UUID(), @nombre_adicional, 'SUPERADMIN', NULL, 'ACTIVO', @hash_adicional
+WHERE @nombre_adicional REGEXP '^[A-Za-z0-9._-]{3,60}$'
+  AND CHAR_LENGTH(@hash_adicional) = 60
+  AND LEFT(@hash_adicional, 4) = '$2y$'
+  AND EXISTS (
+    SELECT 1 FROM usuarios WHERE rol = 'SUPERADMIN' AND estado = 'ACTIVO'
+  )
+  AND NOT EXISTS (
+    SELECT 1 FROM usuarios WHERE username = @nombre_adicional
+  );
+
+SELECT ROW_COUNT() AS usuarios_creados;
+
+SELECT username, rol, estado
+FROM usuarios
+WHERE username = @nombre_adicional;
+
+Si usuarios_creados muestra 1, el nuevo usuario ya puede iniciar sesión
+con la clave original. Si muestra 0, revisa que el nombre esté disponible,
+que hayas puesto el hash y que exista un SUPERADMIN activo.
