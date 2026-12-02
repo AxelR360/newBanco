@@ -1,0 +1,150 @@
+NEWBANCO — COMANDOS SQL PARA MYSQL WORKBENCH
+============================================
+
+Ejecuta solo el bloque que necesitas. Selecciona primero la base correcta.
+Usa datos ficticios en pruebas. Los ejemplos requieren el esquema de
+newBanco y las migraciones de banco-docker/backend/migrate.php.
+
+USE banco_digital;
+
+1. CREAR UN CLIENTE
+-------------------
+
+INSERT INTO clientes (identificacion, nombres, apellidos, correo, telefono, estado)
+VALUES ('0000000042', 'Axel', 'Demo', 'axel.demo@example.test', NULL, 'ACTIVO');
+
+SELECT id_cliente, nombres, apellidos
+FROM clientes
+WHERE identificacion = '0000000042';
+
+2. CREAR SU USUARIO LOCAL
+-------------------------
+
+Genera un hash en PowerShell con PHP. Sustituye TU_CLAVE_DE_PRUEBA por una
+clave propia de al menos 12 caracteres y máximo 72 bytes.
+
+php -r 'echo password_hash("TU_CLAVE_DE_PRUEBA", PASSWORD_DEFAULT), PHP_EOL;'
+
+Cambia NULL por el hash completo entre comillas simples. Deja la clave fuera
+del SQL y de GitHub. La clave original es la que se escribe al iniciar sesión.
+
+SET @hash_cliente = NULL;
+
+INSERT INTO usuarios (keycloak_id, username, rol, id_cliente, estado, password_hash)
+SELECT UUID(), 'axel_demo', 'CLIENTE', c.id_cliente, 'ACTIVO', @hash_cliente
+FROM clientes c
+LEFT JOIN usuarios u ON u.id_cliente = c.id_cliente
+WHERE c.identificacion = '0000000042'
+  AND c.estado = 'ACTIVO'
+  AND u.id_usuario IS NULL
+  AND CHAR_LENGTH(@hash_cliente) = 60
+  AND LEFT(@hash_cliente, 4) = '$2y$';
+
+SELECT username, rol, estado, id_cliente
+FROM usuarios
+WHERE username = 'axel_demo';
+
+Si el INSERT afecta cero filas, comprueba el hash, la identificación y que
+el cliente esté activo y aún no vinculado. Un nombre de usuario repetido
+produce un error de unicidad.
+
+3. CREAR UNA CUENTA DE AHORROS DE PRUEBA
+----------------------------------------
+
+INSERT INTO cuentas (numero_cuenta, id_cliente, tipo, moneda, saldo, estado)
+SELECT '2200000042', id_cliente, 'AHORROS', 'USD', 0.00, 'ACTIVA'
+FROM clientes
+WHERE identificacion = '0000000042' AND estado = 'ACTIVO';
+
+4. BLOQUEAR O REACTIVAR UN USUARIO CLIENTE
+-----------------------------------------
+
+UPDATE usuarios
+SET estado = 'BLOQUEADO', session_version = session_version + 1
+WHERE username = 'axel_demo' AND rol = 'CLIENTE' AND estado = 'ACTIVO';
+
+UPDATE usuarios
+SET estado = 'ACTIVO', session_version = session_version + 1
+WHERE username = 'axel_demo' AND rol = 'CLIENTE' AND estado = 'BLOQUEADO';
+
+SELECT username, estado, session_version
+FROM usuarios
+WHERE username = 'axel_demo';
+
+5. BLOQUEAR O DESBLOQUEAR UNA CUENTA CON AUDITORÍA
+-------------------------------------------------
+
+Para bloquear, usa ACTIVA como estado de origen, BLOQUEADA como destino
+y BLOQUEO como acción. Para desbloquear, cambia los tres valores a
+BLOQUEADA, ACTIVA y DESBLOQUEO respectivamente.
+
+SET @cuenta = '2200000042';
+SET @actor = 'superadmin_local';
+SET @origen = 'ACTIVA';
+SET @destino = 'BLOQUEADA';
+SET @accion = 'BLOQUEO';
+SET @motivo = 'Bloqueo de cuenta ficticia de prueba';
+
+START TRANSACTION;
+
+SET @cuenta_id = NULL;
+SET @actor_id = NULL;
+
+SELECT id_usuario INTO @actor_id
+FROM usuarios
+WHERE username = @actor AND rol = 'SUPERADMIN' AND estado = 'ACTIVO'
+FOR UPDATE;
+
+SELECT id_cuenta INTO @cuenta_id
+FROM cuentas
+WHERE numero_cuenta = @cuenta AND estado = @origen
+FOR UPDATE;
+
+UPDATE cuentas
+SET estado = @destino
+WHERE id_cuenta = @cuenta_id AND @actor_id IS NOT NULL
+  AND (
+    (@origen = 'ACTIVA' AND @destino = 'BLOQUEADA' AND @accion = 'BLOQUEO')
+    OR (@origen = 'BLOQUEADA' AND @destino = 'ACTIVA' AND @accion = 'DESBLOQUEO')
+  );
+
+SET @actualizadas = ROW_COUNT();
+
+INSERT INTO auditoria_cuentas (id_usuario_actor, id_cuenta, accion, motivo)
+SELECT @actor_id, @cuenta_id, @accion, @motivo
+WHERE @actualizadas = 1;
+
+SELECT @actualizadas AS cuentas_actualizadas, ROW_COUNT() AS auditorias_insertadas;
+
+Si ambas columnas muestran 1 y no hubo errores, ejecuta COMMIT; en la misma
+pestaña. Si alguna muestra 0 o aparece un error, ejecuta ROLLBACK;.
+
+6. CREAR EL PRIMER SUPERADMIN LOCAL
+-----------------------------------
+
+El proyecto incluye banco-docker/backend/bootstrap_superadmin.php para
+inicializar el primer SUPERADMIN. Si lo haces en Workbench, usa este bloque
+con una sesión MySQL autorizada. Genera un hash nuevo como en el paso 2.
+Cambia NULL por ese hash entre comillas simples. Este bloque inserta el
+primer SUPERADMIN solo si no hay otro y no modifica usuarios existentes.
+
+SET @hash_superadmin = NULL;
+SET @nombre_superadmin = 'superadmin_local';
+
+SELECT GET_LOCK('banco_digital_superadmin_bootstrap', 10) INTO @bloqueo;
+
+INSERT INTO usuarios (keycloak_id, username, rol, id_cliente, estado, password_hash)
+SELECT UUID(), @nombre_superadmin, 'SUPERADMIN', NULL, 'ACTIVO', @hash_superadmin
+WHERE @bloqueo = 1
+  AND CHAR_LENGTH(@hash_superadmin) = 60
+  AND LEFT(@hash_superadmin, 4) = '$2y$'
+  AND NOT EXISTS (
+    SELECT 1 FROM usuarios
+    WHERE rol = 'SUPERADMIN' OR username = @nombre_superadmin
+  );
+
+DO RELEASE_LOCK('banco_digital_superadmin_bootstrap');
+
+SELECT username, rol, estado
+FROM usuarios
+WHERE username = @nombre_superadmin;
