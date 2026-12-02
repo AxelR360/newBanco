@@ -1,9 +1,15 @@
-NEWBANCO — COMANDOS SQL PARA MYSQL WORKBENCH
+NEXBANCO — COMANDOS SQL PARA MYSQL WORKBENCH
 ============================================
 
-Ejecuta solo el bloque que necesitas. Selecciona primero la base correcta.
-Usa datos ficticios en pruebas. Los ejemplos requieren el esquema de
-newBanco y las migraciones de banco-docker/backend/migrate.php.
+Aplicación: https://nexbanco.onrender.com/
+Código de referencia: https://github.com/AxelR360/nexbanco
+Base de datos: banco_digital (Aiven para MySQL, conexión TLS).
+Este archivo se publica en AxelR360/newBanco como material de referencia.
+
+En MySQL Workbench, abre la conexión de Aiven usada por NexBanco.
+Ejecuta solo el bloque que necesitas y usa datos ficticios en pruebas.
+Los ejemplos requieren el esquema de NexBanco y sus migraciones,
+que Render ejecuta al iniciar (backend/migrate.php).
 
 USE banco_digital;
 
@@ -122,11 +128,13 @@ pestaña. Si alguna muestra 0 o aparece un error, ejecuta ROLLBACK;.
 6. CREAR EL PRIMER SUPERADMIN LOCAL
 -----------------------------------
 
-El proyecto incluye banco-docker/backend/bootstrap_superadmin.php para
+El proyecto incluye backend/bootstrap_superadmin.php para
 inicializar el primer SUPERADMIN. Si lo haces en Workbench, usa este bloque
 con una sesión MySQL autorizada. Genera un hash nuevo como en el paso 2.
 Cambia NULL por ese hash entre comillas simples. Este bloque inserta el
 primer SUPERADMIN solo si no hay otro y no modifica usuarios existentes.
+En el despliegue actual ya se creó SuperAdmin. Si sigue registrado,
+el INSERT afectará cero filas; usa este bloque en una instalación nueva.
 
 SET @hash_superadmin = NULL;
 SET @nombre_superadmin = 'superadmin_local';
