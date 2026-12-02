@@ -1,0 +1,104 @@
+NEWBANCO — GUÍA DE LA API REST
+==============================
+Repositorio  https://github.com/AxelR360/newBanco
+Alcance      Rama main, rutas de banco-docker/backend/public/index.php
+URL base     https://banco-dokr-v6fq.onrender.com/api/v1
+
+Todas las rutas de abajo son relativas a la URL base.
+{id} identifica el recurso de la ruta. {cedula} requiere 10 dígitos.
+Para enviar JSON usa Content-Type: application/json.
+Conserva la cookie de sesión HttpOnly entre solicitudes.
+Las respuestas JSON contienen success, data y message.
+
+1. AUTENTICACIÓN
+----------------
+POST /auth/login                        Inicia sesión local. JSON: username, password.
+POST /auth/registro                     Crea un cliente, su usuario y su cuenta inicial.
+                                        JSON: nombres, apellidos, identificacion, correo,
+                                        username, password y telefono (opcional).
+POST /auth/recovery/username            Solicita un recordatorio de usuario. JSON: email.
+POST /auth/recovery/password            Solicita un enlace de restablecimiento. JSON: email.
+POST /auth/recovery/password/reset      Usa el enlace de recuperación. JSON: token, password.
+POST /auth/password/change              Usuario autenticado. JSON: current_password, new_password.
+GET  /auth/me                           Devuelve el usuario autenticado.
+POST /auth/sso                          Intercambia un token válido de Keycloak por una cookie
+                                        de sesión. Envía Authorization: Bearer <token>.
+POST /auth/logout                       Cierra la sesión y limpia la cookie.
+
+La entrega de correos de recuperación depende de la configuración del servicio.
+La contraseña nueva debe tener al menos 12 caracteres y un máximo de 72 bytes.
+
+2. CLIENTES Y CUENTAS
+---------------------
+GET   /clientes?q=texto                   ADMIN, ASESOR, SUPERADMIN. Busca clientes.
+POST  /clientes                           ADMIN, ASESOR, SUPERADMIN. JSON: identificacion,
+                                          nombres, apellidos, correo, telefono, direccion.
+GET   /clientes/{id}                      Usuario autenticado. Un CLIENTE consulta su perfil.
+PATCH /clientes/{id}                      ADMIN, ASESOR, SUPERADMIN. JSON: correo,
+                                          telefono, direccion.
+GET   /clientes/cedula/{cedula}/cuentas     ADMIN, ASESOR, SUPERADMIN. Lista cuentas y saldos.
+GET   /cuentas/mias                       Lista las cuentas visibles para el usuario autenticado.
+POST  /cuentas                            Abre una cuenta en saldo cero. JSON: tipo (AHORROS o
+                                          CORRIENTE), moneda (USD por defecto) e id_cliente
+                                          cuando el personal abre una cuenta para otro cliente.
+GET   /cuentas/{id}                       Consulta el número, estado y saldo. El cliente
+                                          solo puede consultar sus propias cuentas.
+GET   /cuentas/{id}/movimientos           Historial de la cuenta. Filtros opcionales:
+                                          pagina (desde 1), limite (1–100, por defecto 50),
+                                          tipo (TRANSFERENCIA, DEPOSITO o RETIRO).
+
+3. MOVIMIENTOS SIMULADOS
+------------------------
+Estas tres operaciones requieren Idempotency-Key de 8 a 64 caracteres.
+Para reintentar la misma operación, conserva la clave y los mismos datos.
+Usa una clave nueva para cada operación distinta.
+
+POST /movimientos/transferencia           CLIENTE, desde una cuenta propia.
+                                          JSON: id_cuenta_origen, id_cuenta_destino, monto,
+                                          descripcion (opcional), referencia UUID (opcional).
+POST /movimientos/deposito                ADMIN, ASESOR.
+                                          JSON: id_cuenta, monto, descripcion (opcional).
+POST /movimientos/retiro                  CLIENTE desde su propia cuenta o SUPERADMIN.
+                                          JSON: id_cuenta, monto, descripcion (opcional).
+                                          Para SUPERADMIN, motivo es obligatorio.
+
+4. PRÉSTAMOS Y TARJETAS
+-----------------------
+GET   /prestamos                          Lista los préstamos visibles para el usuario.
+POST  /prestamos                          Crea una solicitud. JSON: monto, plazo_meses
+                                          (por defecto 12), id_cliente si la solicita personal.
+PATCH /prestamos/{id}/estado              ADMIN, ASESOR, SUPERADMIN.
+                                          JSON: estado, observacion (opcional).
+GET   /tarjetas/mias                      Lista las tarjetas visibles para el usuario.
+POST  /tarjetas/solicitudes/credito        CLIENTE. Solicita una tarjeta de crédito.
+PATCH /tarjetas/{id}/estado                JSON: estado. Sujeto a permisos sobre la tarjeta.
+
+5. ADMINISTRACIÓN
+------------------
+GET   /reportes                           ADMIN, SUPERADMIN. Totales por estado, moneda y tipo.
+GET   /usuarios                           SUPERADMIN. Lista usuarios.
+POST  /usuarios                           SUPERADMIN. Vincula una identidad Keycloak.
+                                          JSON: keycloak_id, username, rol, id_cliente
+                                          cuando corresponda.
+PATCH /usuarios/{id}/rol                  SUPERADMIN. JSON: rol, id_cliente cuando corresponda.
+GET   /administracion/cuentas             SUPERADMIN. Lista cuentas para administrarlas.
+PATCH /administracion/cuentas/{id}/estado  SUPERADMIN. JSON: estado y motivo.
+                                          Estados: ACTIVA, BLOQUEADA, CERRADA.
+                                          El cierre requiere saldo cero.
+GET   /administracion/cuentas/{id}/auditoria
+                                          SUPERADMIN. Consulta el historial de cambios.
+
+6. EJEMPLO PARA POSTMAN
+-----------------------
+1. Envía POST a https://banco-dokr-v6fq.onrender.com/api/v1/auth/login
+2. En Body → raw → JSON usa:
+   {"username":"<usuario_de_prueba>","password":"<clave_de_prueba>"}
+3. Conserva la cookie que recibe Postman y envía GET a
+   https://banco-dokr-v6fq.onrender.com/api/v1/cuentas/mias
+4. Para un POST de movimiento agrega la cabecera Idempotency-Key
+   con un valor nuevo, por ejemplo demo-transferencia-001. Usa solo
+   cuentas ficticias de tu entorno de prueba.
+
+Códigos frecuentes: 200 operación exitosa, 201 recurso creado,
+400 datos inválidos, 401 falta autenticación o la sesión expiró,
+403 permiso insuficiente, 404 recurso no encontrado, 409 conflicto.
